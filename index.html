@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Aquaculture Aeration System Analysis - Professional Report</title>
+    <!-- เรียกใช้ Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <!-- เรียกใช้ Font TH Sarabun New -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Sarabun', sans-serif; 
+            background-color: #f4f6f8; 
+            padding: 20px; 
+            color: #2c3e50; 
+        }
+        .header { 
+            text-align: center; 
+            margin-bottom: 40px; 
+            padding: 30px; 
+            background: white; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .header h1 { margin: 0; color: #1a252f; font-size: 32px; }
+        
+        /* กรอบกล่องกราฟทั่วไป */
+        .chart-container { 
+            background: white; 
+            max-width: 780px; 
+            margin: 0 auto 35px auto; 
+            padding: 25px 25px 15px 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08); 
+        }
+        
+        /* กรอบกล่องเฉพาะภาพที่ 14 ถึง 18: กระชับพื้นที่พิเศษเพื่อให้ช่องว่างแคบลงอย่างสมส่วน */
+        .chart-container.summary-container {
+            padding: 25px 25px 5px 25px; 
+            margin: 0 auto 20px auto; 
+        }
+
+        .plot-div { width: 100%; height: 500px; }
+        
+        /* สไตล์สำหรับคำอธิบายใต้ภาพทั่วไป */
+        .caption { 
+            text-align: center; 
+            font-size: 21px; 
+            margin-top: 10px; 
+            color: #34495e; 
+            padding: 12px; 
+            background: #f8f9fa; 
+            border-radius: 8px; 
+            line-height: 1.6;
+        }
+
+        /* สไตล์คำอธิบายใต้ภาพเฉพาะภาพที่ 14 ถึง 18 ดึงให้ชิดติดแกน X ยิ่งขึ้น */
+        .summary-container .caption {
+            margin-top: 0px;
+            padding: 6px 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>รายงานผลการทดลอง: ประสิทธิภาพของระบบการใช้เครื่องเติมอากาศที่ต่างกัน (4 รูปแบบ)</h1>
+        <p style="font-size: 21px; margin-top: 10px; color: #7f8c8d;">การอนุบาลลูกปลานิลแดงตลอดระยะเวลา 70 วัน</p>
+    </div>
+
+    <!-- ส่วนที่ใช้แสดงกราฟทั้งหมด (สร้างอัตโนมัติด้วย JavaScript) -->
+    <div id="charts-wrapper"></div>
+
+<script>
+    // ---------------------------------------------------------
+    // 1. ตั้งค่ามาตรฐาน (สี, ฟอนต์, แกน, ความคมชัดการดาวน์โหลด)
+    // ---------------------------------------------------------
+    const colors = ['#7f8c8d', '#2980b9', '#27ae60', '#c0392b']; 
+    const names = ['T1 (2AL)', 'T2 (1MNB 21%)', 'T3 (2AL+1MNB 21%)', 'T4 (2AL+1MNB 99%)'];
+    
+    const fontConfig = { family: 'Sarabun', size: 20, color: '#34495e' };
+    const axisTitleFont = { family: 'Sarabun', size: 18, color: '#2c3e50', weight: 'bold' };
+    // ฟอนต์พิเศษสำหรับชื่อแกน X ในภาพที่ 14-18 (ปรับขนาดเล็กลงให้สมส่วนยิ่งขึ้น)
+    const summaryAxisTitleFont = { family: 'Sarabun', size: 15, color: '#2c3e50', weight: 'bold' };
+    
+    const axisConfig = { 
+        showline: true, linewidth: 2, linecolor: '#2c3e50', 
+        tickfont: fontConfig, titlefont: axisTitleFont,
+        zeroline: false, rangemode: 'tozero', 
+        showgrid: true, gridcolor: '#ecf0f1',
+        automargin: true 
+    };
+
+    // ---------------------------------------------------------
+    // 2. ข้อมูลดิบ
+    // ---------------------------------------------------------
+    const x_days = [1, 14, 28, 42, 56, 70];
+    const x_adg = ["1-14", "15-28", "29-42", "43-56", "57-70", "ตลอดรุ่น"];
+    const x_fcr = [14, 28, 42, 56, 70, "ตลอดรุ่น"];
+
+    const data = {
+        w: [{y:[2.52,5.20,6.85,11.55,26.20,41.50],e:[0.11,0.3,0.4,0.5,1.25,2.8]},{y:[2.46,5.70,7.55,12.95,30.10,47.50],e:[0.14,0.22,0.3,0.65,1.5,3.1]},{y:[2.53,5.85,7.85,13.45,31.40,49.50],e:[0.13,0.2,0.25,0.7,1.6,3.2]},{y:[2.52,6.55,9.15,16.55,39.50,63.50],e:[0.18,0.15,0.7,1.2,1.8,2.5]}],
+        adg: [{y:[0.19,0.12,0.34,1.05,1.09,0.55],e:[0.02,0.01,0.03,0.08,0.12,0.04]},{y:[0.23,0.13,0.39,1.23,1.24,0.64],e:[0.02,0.01,0.02,0.07,0.1,0.04]},{y:[0.24,0.14,0.40,1.28,1.29,0.67],e:[0.02,0.01,0.02,0.06,0.1,0.04]},{y:[0.29,0.19,0.53,1.64,1.71,0.87],e:[0.02,0.02,0.04,0.1,0.15,0.05]}],
+        survc: [{y:[3100,2915,2680,2490,2150,2030],e:[0,50,75,90,105,115]},{y:[3100,2985,2855,2780,2690,2620],e:[0,37,47,56,62,78]},{y:[3100,3005,2885,2840,2750,2695],e:[0,31,37,47,56,65]},{y:[3100,3065,3025,2985,2950,2929],e:[0,16,25,31,37,47]}],
+        survp: [{y:[100,94.0,86.5,80.3,69.4,65.5],e:[0,1.6,2.4,2.9,3.4,3.5]},{y:[100,96.3,92.1,89.7,86.8,84.5],e:[0,1.2,1.5,1.8,2.0,2.5]},{y:[100,96.9,93.1,91.6,88.7,86.9],e:[0,1.0,1.2,1.5,1.8,1.9]},{y:[100,98.9,97.6,96.3,95.2,94.5],e:[0,0.5,0.8,1.0,1.2,1.2]}],
+        fi: [{y:[0.35,0.41,0.44,0.9,2.3,3.25],e:[0,0.03,0.04,0.06,0.15,0.2]},{y:[0.35,0.45,0.52,1.15,2.95,4.15],e:[0,0.02,0.03,0.04,0.1,0.15]},{y:[0.35,0.46,0.53,1.2,3.1,4.35],e:[0,0.02,0.02,0.04,0.12,0.18]},{y:[0.35,0.49,0.58,1.42,3.65,5.5],e:[0,0.01,0.02,0.06,0.18,0.25]}],
+        fcr: [{y:[0.62,1.45,1.1,1.35,1.68,1.52],e:[0.06,0.12,0.08,0.1,0.15,0.1]},{y:[0.55,1.15,0.9,1.05,1.25,1.15],e:[0.04,0.08,0.05,0.06,0.1,0.08]},{y:[0.54,1.1,0.88,1.02,1.15,1.1],e:[0.03,0.08,0.05,0.06,0.08,0.07]},{y:[0.5,0.92,0.78,0.92,1.05,0.98],e:[0.01,0.06,0.03,0.04,0.06,0.04]}],
+        do: [{y:[5.21,5.54,5.41,4.97,4.68,4.5],e:[0.18,0.25,0.28,0.3,0.35,0.4]},{y:[5.35,5.65,5.58,5.25,5.12,4.95],e:[0.12,0.3,0.35,0.38,0.4,0.45]},{y:[6.85,7.05,6.95,6.65,6.75,6.45],e:[0.15,0.25,0.3,0.35,0.4,0.45]},{y:[8.15,8.35,8.15,7.95,7.6,7.45],e:[0.25,0.4,0.45,0.5,0.55,0.6]}],
+        temp: [{y:[29.05,29.19,29.8,30.64,30.24,29.07],e:[0.15,0.3,0.25,0.4,0.35,0.3]},{y:[29.25,31.65,30.81,31.97,31.65,31.11],e:[0.12,0.4,0.35,0.45,0.4,0.35]},{y:[29.2,31.3,30.6,31.7,31.4,30.9],e:[0.1,0.35,0.3,0.4,0.35,0.3]},{y:[29.35,31.55,31.25,32.2,31.95,31.45],e:[0.1,0.45,0.38,0.5,0.45,0.4]}],
+        ph: [{y:[7.83,7.58,7.42,7.3,7.13,7.2],e:[0.08,0.1,0.12,0.15,0.18,0.2]},{y:[7.84,7.53,7.38,7.34,7.25,7.27],e:[0.06,0.08,0.1,0.12,0.15,0.18]},{y:[7.85,7.61,7.4,7.38,7.34,7.31],e:[0.06,0.09,0.12,0.14,0.16,0.18]},{y:[7.88,7.85,7.78,7.68,7.6,7.55],e:[0.05,0.08,0.1,0.12,0.15,0.18]}],
+        tan: [{y:[0.19,0.51,0.91,1.53,1.34,1.54],e:[0.03,0.06,0.1,0.15,0.18,0.22]},{y:[0.19,0.34,0.51,0.61,0.67,0.76],e:[0.02,0.04,0.06,0.08,0.1,0.12]},{y:[0.19,0.32,0.4,0.51,0.57,0.6],e:[0.02,0.04,0.05,0.06,0.08,0.1]},{y:[0.17,0.24,0.28,0.34,0.38,0.45],e:[0.01,0.02,0.03,0.04,0.05,0.06]}],
+        no2: [{y:[0.1,0.31,1.05,1.52,1.54,2.0],e:[0.03,0.06,0.15,0.2,0.25,0.3]},{y:[0.2,0.25,1.08,1.32,1.85,1.76],e:[0.02,0.04,0.12,0.18,0.22,0.25]},{y:[0.18,0.24,0.74,1.06,1.08,1.2],e:[0.02,0.04,0.08,0.12,0.15,0.18]},{y:[0.12,0.14,0.42,0.58,0.65,0.75],e:[0.01,0.02,0.05,0.08,0.1,0.12]}],
+        no3: [{y:[0.63,1.4,3.5,3.5,4.0,5.1],e:[0.08,0.2,0.45,0.5,0.55,0.65]},{y:[0.75,1.55,4.5,5.1,5.3,6.0],e:[0.1,0.25,0.5,0.6,0.65,0.75]},{y:[0.65,1.6,5.2,5.35,5.5,6.2],e:[0.08,0.22,0.55,0.65,0.7,0.8]},{y:[0.6,2.5,6.5,7.8,8.6,9.8],e:[0.05,0.35,0.65,0.8,0.95,1.1]}],
+        tds: [{y:[823,1450,1480,1720,1896,1967],e:[35,75,85,115,135,155]},{y:[789,1789,1120,1230,1432,1675],e:[30,90,65,80,95,115]},{y:[780,1150,1250,1350,1480,1750],e:[26,60,75,90,105,125]},{y:[755,795,950,980,1080,1195],e:[18,35,45,55,65,75]}]
+    };
+
+    const summaryData = {
+        cost_kg: { y: [49.50, 38.60, 37.20, 32.80], e: [3.5, 1.7, 1.7, 1.0] },
+        cost_fish: { y: [1.76, 1.65, 1.68, 1.88], e: [0.12, 0.08, 0.08, 0.06] },
+        profit: { y: [5661, 3133, 1874, -716], e: [920, 624, 520, 450] },
+        bc: { y: [1.53, 1.17, 1.09, 0.97], e: [0.12, 0.05, 0.04, 0.03] },
+        roi: { y: [53.5, 17.5, 9.5, -3.0], e: [10.0, 4.0, 3.0, 2.0] }
+    };
+
+    // ---------------------------------------------------------
+    // 3. กำหนดรูปแบบกราฟ และ คำอธิบายภาพ (Caption)
+    // ---------------------------------------------------------
+    const baseDesc = "ของลูกปลานิลแดงที่อนุบาลในระบบการใช้เครื่องเติมอากาศที่ต่างกัน 4 รูปแบบ ตลอดระยะเวลาการอนุบาล 70 วัน/รุ่น";
+    const waterDesc = "จากการอนุบาลลูกปลานิลแดงในระบบการใช้เครื่องเติมอากาศที่ต่างกัน 4 รูปแบบ ตลอดระยะเวลาการอนุบาล 70 วัน/รุ่น";
+    
+    const chartConfigs = [
+        { yt: 'น้ำหนัก (กรัม)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.w, type: 'line', caption: `<b>ภาพที่ 1</b> แสดงน้ำหนักเฉลี่ย (กรัม/ตัว) ${baseDesc}` },
+        { yt: 'ADG (กรัม/วัน)', xt: 'ช่วงเวลา (วัน)', x_val: x_adg, d: data.adg, type: 'bar', caption: `<b>ภาพที่ 2</b> แสดงอัตราการเจริญเติบโตต่อวัน (ADG; กรัม/วัน) ${baseDesc}` },
+        { yt: 'จำนวน (ตัว)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.survc, type: 'line', caption: `<b>ภาพที่ 3</b> แสดงจำนวนลูกปลานิลแดงที่เหลือรอด (ตัว) ${baseDesc}` },
+        { yt: 'อัตรารอด (%)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.survp, type: 'line', caption: `<b>ภาพที่ 4</b> แสดงอัตราการรอดตาย (%) ${baseDesc}` },
+        { yt: 'FI (Kg/day)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.fi, type: 'line', caption: `<b>ภาพที่ 5</b> แสดงอัตราการกินอาหาร (FI; Kg/day) ${baseDesc}` },
+        { yt: 'FCR', xt: 'ระยะเวลา (วัน)', x_val: x_fcr, d: data.fcr, type: 'line', caption: `<b>ภาพที่ 6</b> แสดงอัตราการเปลี่ยนอาหารเป็นเนื้อ (FCR) ${baseDesc}` },
+        { yt: 'DO (mg/L)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.do, type: 'line', caption: `<b>ภาพที่ 7</b> แสดงปริมาณออกซิเจนละลายน้ำ (DO; mg/L) ${waterDesc}` },
+        { yt: 'อุณหภูมิ (°C)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.temp, type: 'line', caption: `<b>ภาพที่ 8</b> แสดงอุณหภูมิน้ำ (°C) ${waterDesc}` },
+        { yt: 'pH', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.ph, type: 'line', caption: `<b>ภาพที่ 9</b> แสดงความเป็นกรดเป็นด่าง (pH) ${waterDesc}` },
+        { yt: 'TAN (mg/L)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.tan, type: 'line', caption: `<b>ภาพที่ 10</b> แสดงปริมาณแอมโมเนียรวม (TAN; mg/L) ${waterDesc}` },
+        { yt: 'Nitrite (mg/L)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.no2, type: 'line', caption: `<b>ภาพที่ 11</b> แสดงปริมาณไนไตรท์ (Nitrite; mg/L) ${waterDesc}` },
+        { yt: 'Nitrate (mg/L)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.no3, type: 'line', caption: `<b>ภาพที่ 12</b> แสดงปริมาณไนเตรท (Nitrate; mg/L) ${waterDesc}` },
+        { yt: 'TDS (mg/L)', xt: 'ระยะเวลา (วัน)', x_val: x_days, d: data.tds, type: 'line', caption: `<b>ภาพที่ 13</b> แสดงปริมาณของแข็งที่ละลายน้ำ (TDS; mg/L) ${waterDesc}` },
+        
+        { yt: 'ต้นทุน (บาท/กก. เนื้อปลา)', xt: '', d: summaryData.cost_kg, type: 'summary', caption: `<b>ภาพที่ 14</b> แสดงต้นทุนต่อการเปลี่ยนอาหารเป็นเนื้อปลา 1 กิโลกรัม (บาท) ${baseDesc}` },
+        { yt: 'ต้นทุน (บาท/ตัว)', xt: '', d: summaryData.cost_fish, type: 'summary', caption: `<b>ภาพที่ 15</b> แสดงต้นทุนอาหารต่อปลา 1 ตัว (บาท) ${baseDesc}` },
+        { yt: 'กำไรสุทธิ (บาท/บ่อ/รุ่น)', xt: '', d: summaryData.profit, type: 'summary', caption: `<b>ภาพที่ 16</b> วิเคราะห์กำไรสุทธิ (บาท/บ่อ/รุ่น 70 วัน) ${waterDesc}` },
+        { yt: 'B/C Ratio', xt: '', d: summaryData.bc, type: 'summary', caption: `<b>ภาพที่ 17</b> วิเคราะห์อัตราส่วนผลตอบแทนต่อต้นทุน (B/C Ratio) ${waterDesc}` },
+        { yt: 'ROI (%)', xt: '', d: summaryData.roi, type: 'summary', caption: `<b>ภาพที่ 18</b> วิเคราะห์อัตราผลตอบแทนจากการลงทุน (% ROI) ${waterDesc}` }
+    ];
+
+    // ---------------------------------------------------------
+    // 4. ระบบประมวลผลวาดกราฟอัตโนมัติ (DPI 800+ เมื่อดาวน์โหลด)
+    // ---------------------------------------------------------
+    const wrapper = document.getElementById('charts-wrapper');
+
+    chartConfigs.forEach((cfg, index) => {
+        // 4.1 สร้าง HTML Framework
+        const container = document.createElement('div');
+        container.className = cfg.type === 'summary' ? 'chart-container summary-container' : 'chart-container';
+        
+        const plotDiv = document.createElement('div');
+        plotDiv.id = `chart-${index}`;
+        plotDiv.className = 'plot-div';
+        
+        const captionDiv = document.createElement('div');
+        captionDiv.className = 'caption';
+        captionDiv.innerHTML = cfg.caption; 
+        
+        container.appendChild(plotDiv);
+        container.appendChild(captionDiv);
+        wrapper.appendChild(container);
+
+        // 4.2 สร้างข้อมูล Traces 
+        let traces = [];
+        if (cfg.type === 'line' || cfg.type === 'bar') {
+            for (let i = 0; i < 4; i++) {
+                let trace = {
+                    x: cfg.x_val, y: cfg.d[i].y, name: names[i], type: cfg.type === 'line' ? 'scatter' : 'bar',
+                    error_y: { type: 'data', array: cfg.d[i].e, visible: true, color: cfg.type === 'bar' ? '#2c3e50' : colors[i], thickness: 1.5 }
+                };
+                if (cfg.type === 'line') {
+                    trace.mode = 'lines+markers';
+                    let lineShape = cfg.shape ? cfg.shape : 'spline'; 
+                    trace.line = { color: colors[i], width: 3, shape: lineShape, smoothing: lineShape === 'spline' ? 1.0 : undefined };
+                    trace.marker = { size: 8 };
+                } else {
+                    trace.marker = { color: colors[i] };
+                }
+                traces.push(trace);
+            }
+        } else if (cfg.type === 'summary') {
+            traces.push({
+                x: names, y: cfg.d.y, type: 'bar', showlegend: false,
+                marker: { color: colors },
+                error_y: { type: 'data', array: cfg.d.e, visible: true, color: '#2c3e50', thickness: 1.5 }
+            });
+        }
+
+        // 4.3 จัดการ Layout ของกราฟ 
+        let layout = {
+            font: fontConfig,
+            margin: { t: 30, b: 35, l: 70, r: 30 },
+            xaxis: { ...axisConfig, title: { text: `<b>${cfg.xt}</b>`, standoff: cfg.type === 'summary' ? 2 : 10 } }, 
+            yaxis: { ...axisConfig, title: { text: `<b>${cfg.yt}</b>`, standoff: 12 } }
+        };
+
+        if (cfg.type !== 'summary') {
+            layout.legend = { 
+                orientation: 'h', 
+                x: 0.5, 
+                xanchor: 'center', 
+                y: 1.08, 
+                yanchor: 'bottom',
+                font: { family: 'Sarabun', size: 16, color: '#34495e' },
+                itemwidth: 175
+            };
+            layout.margin.t = 70; 
+        } else {
+            // สำหรับภาพที่ 14 ถึง 18: ใช้ฟอนต์ชื่อแกน X ขนาดเล็กพิเศษ (15px) และดึงระยะห่าง (standoff) ให้ชิดแกนที่สุด
+            layout.xaxis.title.font = summaryAxisTitleFont;
+            layout.margin.t = 45; 
+            layout.margin.b = 10; // ดึงขอบล่างให้ชิดสุดขีด
+            layout.annotations = [];
+            for (let i = 0; i < 4; i++) {
+                let val = cfg.d.y[i];
+                let err = cfg.d.e[i];
+                let isPositive = val >= 0;
+                
+                let yPosition = isPositive ? (val + err) : (val - err);
+                
+                layout.annotations.push({
+                    x: names[i],
+                    y: yPosition,
+                    text: `<b>${val}</b>`, 
+                    showarrow: false,
+                    xanchor: 'center',
+                    yanchor: isPositive ? 'bottom' : 'top', 
+                    yshift: isPositive ? 10 : -10, 
+                    font: { family: 'Sarabun', size: 20, color: '#2c3e50' }
+                });
+            }
+        }
+        
+        if (cfg.type === 'bar') layout.barmode = 'group';
+
+        // 4.4 บังคับความละเอียดของภาพเมื่อดาวน์โหลด (Scale 10)
+        const configOptions = {
+            responsive: true,
+            toImageButtonOptions: {
+                format: 'png',
+                filename: `Chart_${index+1}`,
+                height: 500,
+                width: 750,
+                scale: 10 
+            }
+        };
+
+        Plotly.newPlot(plotDiv.id, traces, layout, configOptions);
+    });
+
+</script>
+</body>
+</html>
